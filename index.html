@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, user-scalable=no"
+    />
+    <title>Hirono Run</title>
+    <!-- Font Bungee (opsional, ada fallback jika offline) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bungee&family=Nunito:wght@600;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div id="game">
+      <canvas id="canvas"></canvas>
+
+      <!-- HUD -->
+      <div id="hud" class="hidden">
+        <div class="hud-group">
+          <div class="pill hearts-pill" id="hearts" aria-label="Nyawa"></div>
+          <div class="pill">
+            <span class="pill-label">JARAK</span><span id="score">0</span
+            ><small>m</small>
+          </div>
+          <div class="pill coin-pill">
+            <span class="coin-icon"></span><span id="coin">0</span>
+          </div>
+          <div class="pill speed-pill" id="speed-pill" title="Makin lama bertahan, makin cepat!">
+            <span class="pill-label" id="speed-level">LV 1</span>
+            <span id="speed">x1.0</span>
+            <span class="speed-bar"><i id="speed-fill"></i></span>
+          </div>
+        </div>
+        <div class="hud-group">
+          <div class="pill best-pill">
+            <span class="pill-label">TERBAIK</span><span id="hud-best">0</span
+            ><small>m</small>
+          </div>
+          <button
+            class="icon-btn"
+            id="mute-btn"
+            title="Suara (M)"
+            aria-label="Suara"
+          >
+            🔊
+          </button>
+          <button
+            class="icon-btn"
+            id="pause-btn"
+            title="Jeda (P)"
+            aria-label="Jeda"
+          >
+            ❚❚
+          </button>
+        </div>
+      </div>
+      <div id="stage-banner"></div>
+      <div id="speed-toast"></div>
+
+      <!-- MENU AWAL -->
+      <div id="menu" class="overlay">
+        <div class="panel menu-panel">
+          <div class="menu-left">
+            <div class="title-hirono"></div>
+            <h1>Hirono <span>RUN</span></h1>
+            <p class="subtitle">
+              Lari sejauh mungkin, kumpulkan koin, hindari TNT &amp; Phantom terbang!<br />
+              <b class="hint">⚡ Makin lama bertahan, makin cepat!</b>
+            </p>
+            <div class="controls">
+              <div>
+                <kbd>SPASI</kbd> / <kbd>↑</kbd> / Klik / Sentuh
+                <span>Lompat (lompat ganda jika sudah dibeli)</span>
+              </div>
+              <div><kbd>1</kbd>–<kbd>4</kbd> <span>Pilih mode</span></div>
+              <div><kbd>P</kbd> / <kbd>ESC</kbd> <span>Jeda</span> &nbsp; <kbd>M</kbd> <span>Suara</span></div>
+            </div>
+          </div>
+          <div class="menu-right">
+            <div class="modes">
+              <div class="modes-head"><b>⚡ MODE</b><span id="mode-desc"></span></div>
+              <div class="mode-list" id="mode-list" role="radiogroup" aria-label="Mode kesulitan">
+                <button type="button" class="mode-btn m-easy" data-mode="easy" role="radio"><b>EASY</b><small>x1–3</small></button>
+                <button type="button" class="mode-btn m-normal" data-mode="normal" role="radio"><b>NORMAL</b><small>x2–4</small></button>
+                <button type="button" class="mode-btn m-hard" data-mode="hard" role="radio"><b>HARD</b><small>x4–7</small></button>
+                <button type="button" class="mode-btn m-extreme" data-mode="extreme" role="radio"><b>EXTREME</b><small>x6–9</small></button>
+              </div>
+            </div>
+            <div class="shop">
+              <div class="shop-head"><b>🛒 TOKO UPGRADE</b><span class="wallet"><span class="coin-icon"></span><b id="wallet">0</b></span></div>
+              <div class="shop-list" id="shop-list"></div>
+              <p class="shop-msg" id="shop-msg">Kumpulkan koin saat berlari untuk membeli upgrade!</p>
+            </div>
+          </div>
+          <div class="menu-bottom">
+            <button class="btn-primary" id="play-btn">▶ MAIN</button>
+            <p class="best-line">Skor terbaik <span id="menu-mode-name">EASY</span>: <b id="menu-best">0</b> m</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- JEDA -->
+      <div id="pause" class="overlay hidden">
+        <div class="panel small">
+          <h2>JEDA</h2>
+          <button class="btn-primary" id="resume-btn">▶ LANJUT</button>
+          <button class="btn-ghost" id="quit-btn">Menu Utama</button>
+        </div>
+      </div>
+
+      <!-- GAME OVER -->
+      <div id="game-over" class="overlay hidden">
+        <div class="panel">
+          <h2>GAME OVER</h2>
+          <div id="final-mode" class="final-mode"></div>
+          <div id="new-record" class="hidden">★ REKOR BARU! ★</div>
+          <div class="stats">
+            <div class="stat">
+              <span>Jarak</span><b id="final_score">0</b><small>m</small>
+            </div>
+            <div class="stat"><span>Koin</span><b id="final_coin">0</b></div>
+            <div class="stat">
+              <span>Terbaik</span><b id="final_best">0</b><small>m</small>
+            </div>
+            <div class="stat">
+              <span>Waktu</span><b id="final_time">0:00</b><small>bertahan</small>
+            </div>
+            <div class="stat">
+              <span>Kecepatan</span><b id="final_level">x1.0</b><small>tertinggi</small>
+            </div>
+            <div class="stat">
+              <span>Stage</span><b id="final_stage">1/10</b><small>dicapai</small>
+            </div>
+          </div>
+          <button class="btn-primary" id="retry-button">↻ MAIN LAGI</button>
+          <button class="btn-ghost" id="menu-btn">Menu Utama</button>
+        </div>
+      </div>
+
+      <div id="credit">
+        Created by Septian Eko Prasetyo, S.Pd., M.Eng. | Modified by Fandili
+        Setia Dwi Yanto - 2605090063
+      </div>
+    </div>
+    <script src="speed.js"></script>
+    <script src="script.js"></script>
+  </body>
+</html>
