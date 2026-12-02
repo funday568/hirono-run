@@ -443,6 +443,26 @@ document.addEventListener("visibilitychange", () => {
 });
 window.addEventListener("resize", resize);
 
+/* ---------------- HP: POSISI MIRING ----------------
+   Di HP posisi tegak muncul layar "Putar HP-mu" (lihat #rotate-hint di CSS).
+   Android: tombol "Putar otomatis" membuka layar penuh & mengunci posisi miring.
+   iPhone tidak mengizinkan kunci rotasi dari web, jadi pemain memutar HP sendiri. */
+const isTouch = matchMedia("(hover: none) and (pointer: coarse)").matches;
+const portraitMQ = matchMedia("(hover: none) and (pointer: coarse) and (orientation: portrait)");
+async function goLandscape() {
+  if (!isTouch) return;
+  try {
+    const el = document.documentElement;
+    if (!document.fullscreenElement && el.requestFullscreen) await el.requestFullscreen({ navigationUI: "hide" });
+    await screen.orientation?.lock?.("landscape");
+  } catch { /* tidak didukung (mis. iPhone): pemain memutar HP sendiri */ }
+}
+$("rotate-btn").addEventListener("click", (e) => { e.stopPropagation(); goLandscape(); });
+["play-btn", "retry-button"].forEach((id) => $(id).addEventListener("click", goLandscape)); // mulai main di HP -> layar penuh & miring
+// HP diputar ke tegak saat bermain -> jeda otomatis
+const onOrient = () => { if (portraitMQ.matches && game.state === "playing") setState("paused"); };
+portraitMQ.addEventListener ? portraitMQ.addEventListener("change", onOrient) : portraitMQ.addListener(onOrient);
+
 /* ---------------- SPAWN ---------------- */
 // Jarak aman minimum = jarak yang ditempuh selama waktu satu lompatan penuh + waktu reaksi
 function airTime() { return (2 * jumpVel()) / gravity(); }

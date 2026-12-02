@@ -425,3 +425,55 @@ kbd {
 /* skin Hantu Merah di judul menu: melayang pelan, bukan melompat */
 .title-hirono.ghost { animation: ghostfloat 2.4s ease-in-out infinite; opacity: 0.95; }
 @keyframes ghostfloat { 0%, 100% { transform: translateY(-6px) rotate(-2deg); } 50% { transform: translateY(-16px) rotate(2deg); } }
+
+/* ===== HP: WAJIB POSISI MIRING ===== */
+#rotate-hint {
+  position: fixed; inset: 0; z-index: 50; display: none;
+  flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  padding: 24px; text-align: center; color: var(--text);
+  background: radial-gradient(circle at 50% 35%, #3a2a55, #120c1d 70%);
+}
+#rotate-hint b { font-family: var(--title-font); font-size: 22px; line-height: 1.2; }
+#rotate-hint span { color: var(--muted); font-weight: 700; font-size: 14px; max-width: 280px; }
+#rotate-hint small { color: var(--muted); font-size: 12px; max-width: 260px; }
+#rotate-hint .btn-primary { width: auto; padding: 12px 18px; font-size: 16px; margin-top: 6px; }
+.rot-phone { width: 120px; height: 120px; display: grid; place-items: center; margin-bottom: 6px; }
+.rot-phone i {
+  width: 46px; height: 82px; border: 4px solid var(--sun); border-radius: 10px; position: relative;
+  animation: rotphone 2.2s ease-in-out infinite;
+}
+.rot-phone i::after { content: ""; position: absolute; left: 50%; bottom: 5px; width: 10px; height: 3px; margin-left: -5px; border-radius: 2px; background: var(--sun); }
+@keyframes rotphone { 0%, 20% { transform: rotate(0deg); } 50%, 80% { transform: rotate(-90deg); } 100% { transform: rotate(0deg); } }
+@media (hover: none) and (pointer: coarse) and (orientation: portrait) {
+  #rotate-hint { display: flex; }
+}
+
+/* ===== HP MIRING (layar pendek): menu ringkas supaya tombol MAIN terlihat ===== */
+@media (hover: none) and (pointer: coarse) { .menu-panel .controls { display: none; } } /* petunjuk keyboard tidak berguna di HP */
+@media (max-height: 500px) {
+  #menu { padding: 4px 0; }
+  .menu-panel { padding: 8px 14px 10px; gap: 4px 16px; width: min(800px, 96vw); grid-template-columns: 1fr 1.25fr; }
+  .menu-panel .title-hirono { width: 58px; height: 60px; }
+  .menu-panel h1 { font-size: 28px; margin: 0 0 2px; }
+  .menu-panel .subtitle { font-size: 12px; margin: 0 0 4px; }
+  .menu-panel .shop { margin-top: 6px; padding: 6px; }
+  .menu-panel .best-line { margin-top: 4px; font-size: 12px; }
+  .mode-btn { padding: 4px 2px 3px; }
+  .shop-msg { margin-top: 4px; font-size: 11px; }
+  #play-btn { padding: 8px; font-size: 20px; }
+}
+@media (max-height: 500px) {
+  /* tombol MAIN pindah ke kolom kiri (di bawah judul) supaya selalu terlihat */
+  .menu-left { grid-column: 1; grid-row: 1; }
+  .menu-right { grid-column: 2; grid-row: 1 / span 2; }
+  .menu-bottom { grid-column: 1; grid-row: 2; align-self: end; }
+  .upg { padding: 2px 6px; gap: 6px; }
+  .upg-ico { font-size: 16px; width: 20px; }
+  .upg-txt { font-size: 11.5px; }
+  .upg-txt small { font-size: 9.5px; }
+  .upg-btn { min-width: 70px; padding: 3px 6px; font-size: 12px; }
+  .shop-list { gap: 3px; }
+  .modes-head { margin-bottom: 3px; }
+  .skin-grid { min-height: 0; gap: 4px; }
+  .skin img { height: 40px; }
+}
