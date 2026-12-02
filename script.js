@@ -88,6 +88,32 @@ const IMG = {
 };
 const ready = (img) => img.complete && img.naturalWidth > 0;
 
+/* ---------------- SKIN HIRONO (bisa dibeli) ----------------
+   Skin "Prison" = animasi lari asli (run1-4). Skin lain juga punya 4 pose lari sendiri dengan skala & posisi
+   yang sama seperti run1-4, jadi gerakan, lompat & hitbox tetap sama persis.
+   Mau tambah skin? Taruh skin-<id>-1.png ... -4.png di images/hirono/ lalu tambah 1 baris di sini. */
+const SKINS = [
+  { id: "prison",        name: "Prison",        price: 0 },
+  { id: "prison-friend", name: "Prison Friend", price: 500 },
+  { id: "barista",       name: "Barista",       price: 1000 },
+  { id: "basis",         name: "Basis",         price: 1500 },
+  { id: "pilot",         name: "Pilot",         price: 2000 },
+  { id: "pria-dingin",   name: "Pria Dingin",   price: 2500 },
+  { id: "catty-boy",     name: "Catty Boy",     price: 3000 },
+  { id: "hantu",         name: "Hantu Merah",   price: 3500, ghost: true }, // tidak berlari: MELAYANG seperti hantu
+];
+// tiap skin (selain Prison) punya 4 pose lari: images/hirono/skin-<id>-1.png ... -4.png
+SKINS.forEach((k) => { if (k.id !== "prison") k.frames = range(4).map((i) => loadImage(`images/hirono/skin-${k.id}-${i}.png`)); });
+const SKIN_RENAMED = { tahanan: "prison-friend", kupluk: "basis", headphone: "pria-dingin", kucing: "catty-boy" }; // nama lama -> baru
+const Skin = {
+  owned: new Set(JSON.parse(localStorage.getItem("hirono_skins") || '["prison"]').map((id) => SKIN_RENAMED[id] || id)),
+  id: SKIN_RENAMED[localStorage.getItem("hirono_skin")] || localStorage.getItem("hirono_skin") || "prison",
+  get: () => SKINS.find((k) => k.id === Skin.id) || SKINS[0],
+  save() { localStorage.setItem("hirono_skins", JSON.stringify([...Skin.owned])); localStorage.setItem("hirono_skin", Skin.id); },
+};
+if (!SKINS.some((k) => k.id === Skin.id) || !Skin.owned.has(Skin.id)) Skin.id = "prison";
+let shopTab = "upg"; // tab toko yang sedang dibuka: "upg" | "skin"
+
 /* ---------------- TOKO UPGRADE ----------------
    Koin tiap permainan masuk dompet, lalu dipakai membeli upgrade.
    Awal permainan: 1 nyawa & tanpa lompat ganda.
@@ -190,33 +216,49 @@ const Sound = {
   speedUp() { this.tone(300, 0.35, "sawtooth", 0.06, 1200); [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.1, "square", 0.05, null, 0.12 + i * 0.07)); },
 };
 
-/* ---------------- MUSIK: 1 lagu berulang ----------------
+/* ---------------- MUSIK: 2 lagu, menyala terus ----------------
+   Musik mulai begitu pemain pertama kali klik / tekan tombol (aturan browser), lalu TIDAK berhenti:
+   tetap jalan di menu, saat jeda & game over. Satu lagu selesai -> lagu berikutnya (bergantian).
+   Hanya berhenti saat tab disembunyikan atau suara dimatikan (M).
    Meredup sesaat saat ada suara efek & sedikit makin cepat mengikuti kecepatan Hirono. */
 const Music = {
-  cfg: { file: "music/hirono-theme.mp3", volume: 0.3, duck: 0.6, duckRelease: 0.35, tempoWithSpeed: 0.08, fadeIn: 0.8 },
-  audio: null, duckV: 1, fadeV: 1, fadeRate: 0,
+  cfg: { files: ["music/hirono-theme.mp3", "music/hirono-theme-2.mp3"], volume: 0.3, duck: 0.6, duckRelease: 0.35, tempoWithSpeed: 0.08, fadeIn: 0.8 },
+  audio: null, idx: 0, duckV: 1, fadeV: 1, fadeRate: 0,
   _apply() { if (this.audio) this.audio.volume = Sound.muted ? 0 : clamp(this.cfg.volume * this.duckV * this.fadeV, 0, 1); },
   play() {
-    if (!this.audio) this.audio = Object.assign(new Audio(this.cfg.file), { loop: true, preservesPitch: true });
+    if (!this.audio) {
+      this.audio = Object.assign(new Audio(this.cfg.files[this.idx]), { preservesPitch: true, preload: "auto" });
+      this.audio.addEventListener("ended", () => this.next());               // lagu habis -> lagu berikutnya
+      this.audio.addEventListener("error", () => setTimeout(() => this.next(), 500)); // file gagal dimuat -> coba lagu lain
+    }
     if (this.audio.paused) { this.fadeV = 0; this.fadeRate = 1 / this.cfg.fadeIn; }
     this._apply();
-    this.audio.play()?.catch(() => {}); // diblokir browser: abaikan
+    this.audio.play()?.catch(() => {}); // belum boleh bunyi (belum ada klik): dicoba lagi saat klik berikutnya
+  },
+  next() {
+    if (!this.audio) return;
+    this.idx = (this.idx + 1) % this.cfg.files.length;
+    this.audio.src = this.cfg.files[this.idx];
+    this.audio.play()?.catch(() => {});
   },
   pause() { this.audio?.pause(); },
-  stop() { if (this.audio) { this.audio.pause(); this.audio.currentTime = 0; } },
-  fadeOut(sec = 1.2) { if (this.audio && !this.audio.paused) this.fadeRate = -1 / sec; },
   duck() { this.duckV = Math.min(this.duckV, this.cfg.duck); },
   update(dt) {
     if (!this.audio) return;
     if (this.duckV < 1) this.duckV = Math.min(1, this.duckV + dt * (1 - this.cfg.duck) / this.cfg.duckRelease);
-    if (this.fadeRate) {
-      this.fadeV = clamp(this.fadeV + this.fadeRate * dt, 0, 1);
-      if (this.fadeV <= 0 || this.fadeV >= 1) { if (this.fadeV <= 0) this.audio.pause(); this.fadeRate = 0; }
-    }
-    if (game.state === "playing") this.audio.playbackRate = 1 + this.cfg.tempoWithSpeed * HironoSpeed.speedRatio(game.speed);
+    if (this.fadeRate) { this.fadeV = clamp(this.fadeV + this.fadeRate * dt, 0, 1); if (this.fadeV >= 1) this.fadeRate = 0; }
+    // tempo ikut kecepatan saat bermain; di menu/jeda/game over kembali normal pelan-pelan
+    const target = game.state === "playing" ? 1 + this.cfg.tempoWithSpeed * HironoSpeed.speedRatio(game.speed) : 1;
+    this.audio.playbackRate += (target - this.audio.playbackRate) * Math.min(1, dt * 3);
     this._apply();
   },
 };
+// Mulai musik pada interaksi pertama, dan pastikan tetap menyala setiap kali pemain klik / tekan tombol
+["pointerdown", "keydown", "touchstart"].forEach((ev) => window.addEventListener(ev, () => {
+  if (!document.hidden && (!Music.audio || Music.audio.paused)) Music.play();
+}, { passive: true }));
+// Tab disembunyikan: musik berhenti; tab dibuka lagi: musik lanjut
+document.addEventListener("visibilitychange", () => { if (document.hidden) Music.pause(); else if (Music.audio) Music.play(); });
 
 /* ---------------- STATE ---------------- */
 let W = 1000;                 // lebar dunia (dihitung dari rasio layar)
@@ -336,7 +378,7 @@ function startGame() {
 
 function setState(s) {
   game.state = s;
-  ({ playing: () => Music.play(), paused: () => Music.pause(), over: () => Music.fadeOut(), menu: () => Music.stop() })[s]?.();
+  Music.play(); // musik menyala terus di semua layar (menu, main, jeda, game over)
   ui.menu.classList.toggle("hidden", s !== "menu");
   ui.pause.classList.toggle("hidden", s !== "paused");
   ui.over.classList.toggle("hidden", s !== "over");
@@ -364,7 +406,7 @@ function releaseJump() {
 
 const JUMP_KEYS = ["Space", "ArrowUp", "KeyW"];
 window.addEventListener("keydown", (e) => {
-  if (e.target.closest?.(".mode-btn, .upg-btn")) return; // tombol memakai fungsi bawaannya (Enter/Spasi = pilih)
+  if (e.target.closest?.(".mode-btn, .upg-btn, .shop-tab, .skin-btn")) return; // tombol memakai fungsi bawaannya (Enter/Spasi = pilih)
   if (game.state === "menu" && /^[1-4]$/.test(e.key)) { selectMode(HironoSpeed.ORDER[Number(e.key) - 1]); return; }
   const inMenu = game.state === "menu" || game.state === "over";
   if (JUMP_KEYS.includes(e.code)) {
@@ -548,6 +590,7 @@ function update(dt) {
   game.stageBlend = Math.min(1, game.stageBlend + dt / CONFIG.STAGE_FADE);
 
   updateDino(dt);
+  ghostTrail(dt);
 
   // Rintangan
   game.nextSpawn -= dx;
@@ -626,7 +669,7 @@ function updateDino(dt) {
     dino.buffer = 0;
     dino.squash = -0.18; // memanjang
     Sound.jump();
-    dust(dino.x + dino.w * 0.4, GROUND_Y, 5);
+    if (!Skin.get().ghost) dust(dino.x + dino.w * 0.4, GROUND_Y, 5);
   }
 
   // Gravitasi (lebih berat saat turun agar tidak "melayang")
@@ -638,7 +681,7 @@ function updateDino(dt) {
   if (dino.y >= floor) {
     if (!dino.onGround) {
       dino.squash = 0.22; // gepeng saat mendarat
-      dust(dino.x + dino.w * 0.4, GROUND_Y, 8);
+      if (!Skin.get().ghost) dust(dino.x + dino.w * 0.4, GROUND_Y, 8);
     }
     dino.y = floor;
     dino.vy = 0;
@@ -655,7 +698,7 @@ function updateDino(dt) {
     if (dino.frameTime > 0.14) {
       dino.frameTime = 0;
       dino.frame = (dino.frame + 1) % 12;
-      if (dino.frame % 2 === 0 && Math.random() < 0.5) dust(dino.x + dino.w * 0.3, GROUND_Y, 1);
+      if (dino.frame % 2 === 0 && Math.random() < 0.5 && !Skin.get().ghost) dust(dino.x + dino.w * 0.3, GROUND_Y, 1);
     }
   }
 }
@@ -971,20 +1014,66 @@ function drawDino(ghost = false) {
     ctx.beginPath(); ctx.ellipse(dino.x + dino.w * 0.5, GROUND_Y + 4, dino.w * 0.36 * sh, 7 * sh, 0, 0, Math.PI * 2); ctx.fill();
   }
 
+  const sk = Skin.get();
+  if (sk.ghost) { drawGhost(sk, ghost); return; }
   const frame = dino.onGround ? dino.frame % 4 : 0; // pose langkah lebar saat melompat
-  const img = IMG.run[frame];
+  const alt = sk.frames && ready(sk.frames[frame]) ? sk.frames[frame] : null; // skin belum termuat -> gambar asli dulu
+  const img = alt || IMG.run[frame];
   if (!ready(img)) return;
   const sx = 1 + dino.squash, sy = 1 - dino.squash;
-  const w = dino.w * sx, h = dino.h * sy;
+  // skala sama dengan run1-4 (264x389): 1 px gambar skin = 1 px gambar asli
+  const w = dino.w * sx * (img.naturalWidth / 264), h = dino.h * sy * (img.naturalHeight / 389);
   ctx.save();
-  const bob = dino.onGround ? [3, -3][frame % 2] : 0; // naik-turun tubuh: rendah saat menapak, tinggi saat lewat tengah
+  // naik-turun tubuh (Prison: rendah saat menapak, tinggi saat lewat tengah). Skin lain sudah punya ayunan
+  // sendiri di gambarnya & kakinya selalu di dasar gambar, jadi tidak perlu.
+  const bob = dino.onGround ? (alt ? 0 : [3, -3][frame % 2]) : 0;
+  // turunkan sedikit supaya kaki menapak di jalur tanah, bukan melayang di atasnya
+  const sink = dino.onGround ? (alt ? 4 : 5) : 0;
   const lean = dino.onGround ? [0.07, 0.03][frame % 2] : 0; // badan condong ke depan
-  ctx.translate(dino.x + dino.w / 2, dino.y + dino.h + bob); // pivot di kaki
+  ctx.translate(dino.x + dino.w / 2, dino.y + dino.h + bob + sink); // pivot di kaki
   ctx.rotate(lean);
   if (!dino.onGround) ctx.rotate(clamp(dino.vy / 4000, -0.12, 0.15));
   ctx.drawImage(img, -w / 2, -h, w, h);
   ctx.restore();
   if (!ghost && game.shield > 0 && game.state !== "menu") drawShield();
+}
+
+/* Skin HANTU MERAH: tidak berlari, melayang di atas tanah.
+   - mengapung naik-turun pelan & bergoyang, frame berganti lambat (jubah berkibar)
+   - bayangan samar di tanah, tidak ada debu langkah; di belakangnya keluar asap merah
+   - hitbox & lompatan sama dengan skin lain (adil), hanya tampilannya yang berbeda */
+const GHOST = { HOVER: 16, FLOAT: 7, FLOAT_SPEED: 2.6, SWAY: 0.05, FRAME_SPEED: 5, ALPHA: 0.93 };
+function drawGhost(sk, afterimage) {
+  const t = game.time, frame = Math.floor(t * GHOST.FRAME_SPEED) % 4;
+  const img = ready(sk.frames[frame]) ? sk.frames[frame] : IMG.run[0];
+  if (!ready(img)) return;
+  const float = Math.sin(t * GHOST.FLOAT_SPEED) * GHOST.FLOAT;
+  const lift = GHOST.HOVER + float; // jarak melayang dari tanah
+  if (!afterimage) { // bayangan samar, mengecil saat lebih tinggi
+    const airH = GROUND_Y - (dino.y + dino.h) + lift;
+    const sh = clamp(1 - airH / 250, 0.25, 0.85);
+    ctx.fillStyle = "rgba(60,0,10,0.16)";
+    ctx.beginPath(); ctx.ellipse(dino.x + dino.w * 0.5, GROUND_Y + 4, dino.w * 0.32 * sh, 6 * sh, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  const sx = 1 + dino.squash * 0.5, sy = 1 - dino.squash * 0.5;
+  const w = dino.w * sx * (img.naturalWidth / 264), h = dino.h * sy * (img.naturalHeight / 389);
+  ctx.save();
+  ctx.globalAlpha *= GHOST.ALPHA;
+  ctx.translate(dino.x + dino.w / 2, dino.y + dino.h - lift);
+  ctx.rotate(Math.sin(t * 1.7) * GHOST.SWAY + (dino.onGround ? 0.04 : clamp(dino.vy / 5000, -0.1, 0.12)));
+  ctx.drawImage(img, -w / 2, -h, w, h);
+  ctx.restore();
+  if (!afterimage && game.shield > 0 && game.state !== "menu") drawShield();
+}
+// Asap merah tipis yang tertinggal di belakang hantu
+function ghostTrail(dt) {
+  if (!Skin.get().ghost || !dino.visible) return;
+  game.ghostT = (game.ghostT || 0) + dt;
+  if (game.ghostT < 0.045) return;
+  game.ghostT = 0;
+  particles.push({ kind: "wisp", x: dino.x + dino.w * rand(0.25, 0.55), y: dino.y + dino.h * rand(0.65, 0.95) - GHOST.HOVER,
+    vx: rand(-90, -40), vy: rand(-30, 5), life: rand(0.45, 0.7), max: 0.7, size: rand(5, 9), grow: rand(10, 18),
+    color: ["190,40,55", "120,20,35", "230,150,160"][Math.floor(Math.random() * 3)], scroll: 0.3 });
 }
 
 // Gelembung perisai di sekeliling Hirono
@@ -1185,6 +1274,7 @@ requestAnimationFrame(loop);
 /* ---------------- TAMPILAN TOKO UPGRADE ---------------- */
 function renderShop() {
   ui.wallet.textContent = Shop.wallet;
+  if (shopTab === "skin") renderSkins();
   $("shop-list").innerHTML = UPGRADES.map((u) => {
     const lv = Shop.has(u.id), price = priceOf(u);
     const full = u.games ? lv > 0 : lv >= u.max; // upgrade sementara tidak bisa dibeli selagi masih aktif
@@ -1207,9 +1297,47 @@ $("shop-list").addEventListener("click", (e) => {
 });
 renderShop();
 
-// Hirono di judul menu ikut berlari
+// Hirono di judul menu ikut berlari (memakai skin yang dipilih)
 let titleFrame = 0;
-setInterval(() => { document.querySelector(".title-hirono").style.backgroundImage = `url(${IMG.run[titleFrame = (titleFrame + 1) % 4].src})`; }, 150);
+setInterval(() => {
+  titleFrame = (titleFrame + 1) % 4;
+  const sk = Skin.get();
+  const el = document.querySelector(".title-hirono");
+  el.style.backgroundImage = `url(${(sk.frames || IMG.run)[titleFrame].src})`;
+  el.classList.toggle("ghost", !!sk.ghost);
+}, 150);
+
+/* ---------------- TOKO SKIN ---------------- */
+function renderSkins() {
+  $("skin-grid").innerHTML = SKINS.map((k) => {
+    const own = Skin.owned.has(k.id), on = Skin.id === k.id;
+    const btn = on ? "✔ DIPAKAI" : own ? "PAKAI" : `<span class="coin-icon"></span> ${k.price}`;
+    const pic = (k.frames ? k.frames[0] : IMG.run[0]).src;
+    return `<div class="skin${on ? " on" : ""}"><img src="${pic}" alt="${k.name}" draggable="false"><b>${k.name}</b>
+      <button type="button" class="skin-btn${own ? " own" : ""}${!own && Shop.wallet < k.price ? " poor" : ""}" data-id="${k.id}" ${on ? "disabled" : ""}>${btn}</button></div>`;
+  }).join("");
+}
+function showShopTab(t) {
+  shopTab = t;
+  document.querySelectorAll(".shop-tab").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
+  $("shop-list").classList.toggle("hidden", t !== "upg");
+  $("skin-grid").classList.toggle("hidden", t !== "skin");
+  if (t === "skin") renderSkins();
+}
+document.querySelectorAll(".shop-tab").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); b.blur(); showShopTab(b.dataset.tab); }));
+$("skin-grid").addEventListener("click", (e) => {
+  const b = e.target.closest(".skin-btn"); if (!b) return;
+  e.stopPropagation(); b.blur(); Sound.init();
+  const k = SKINS.find((x) => x.id === b.dataset.id);
+  if (!Skin.owned.has(k.id)) {
+    if (Shop.wallet < k.price) { ui.shopMsg.textContent = `Koin kurang ${k.price - Shop.wallet} lagi untuk skin ${k.name}!`; return; }
+    Shop.wallet -= k.price; Shop.save(); Skin.owned.add(k.id);
+    ui.shopMsg.textContent = `Skin ${k.name} terbeli & dipakai! 🎉`;
+  } else ui.shopMsg.textContent = `Skin ${k.name} dipakai.`;
+  Sound.coin();
+  Skin.id = k.id; Skin.save();
+  renderShop(); renderSkins();
+});
 
 /* ---------------- PEMILIH MODE (menu) ---------------- */
 function renderMode() {

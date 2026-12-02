@@ -398,3 +398,30 @@ kbd {
 
 .mode-btn small { font-size: 14px; white-space: nowrap; }
 .mode-btn em { font-style: normal; font-size: 10px; font-weight: 800; color: var(--sun); }
+
+/* ===== TOKO SKIN ===== */
+.shop-tabs { display: flex; gap: 4px; }
+.shop-tab {
+  padding: 5px 10px; border: 0; border-radius: 9px; cursor: pointer;
+  font-family: var(--title-font); font-size: 12px; letter-spacing: 0.5px;
+  background: rgba(255, 255, 255, 0.08); color: var(--muted);
+}
+.shop-tab:hover { background: rgba(255, 255, 255, 0.16); }
+.shop-tab.on { background: var(--sun); color: #3a2400; }
+.skin-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; min-height: 205px; }
+.skin {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 3px 5px;
+  border-radius: 10px; border: 2px solid transparent; background: rgba(255, 255, 255, 0.08);
+}
+.skin img { height: 58px; width: 100%; object-fit: contain; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.35)); pointer-events: none; }
+.skin b { font-size: 11px; line-height: 1.1; text-align: center; }
+.skin.on { border-color: var(--sun); background: rgba(255, 201, 60, 0.16); }
+.skin-btn { padding: 3px 7px; border: 0; border-radius: 7px; cursor: pointer; font-weight: 800; font-size: 10px; display: inline-flex; align-items: center; gap: 3px; background: var(--sun); color: #3a2400; }
+.skin-btn .coin-icon { width: 13px; height: 13px; background-size: 65px 13px; }
+.skin-btn.own { background: #4da8ff; color: #fff; }
+.skin-btn.poor { opacity: 0.5; }
+.skin-btn:disabled { background: #3fae5a; color: #fff; cursor: default; }
+
+/* skin Hantu Merah di judul menu: melayang pelan, bukan melompat */
+.title-hirono.ghost { animation: ghostfloat 2.4s ease-in-out infinite; opacity: 0.95; }
+@keyframes ghostfloat { 0%, 100% { transform: translateY(-6px) rotate(-2deg); } 50% { transform: translateY(-16px) rotate(2deg); } }
